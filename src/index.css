@@ -1,17 +1,77 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Nunito', ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-  
-  --color-vibrant-bg: #E1F5FE;
-  --color-vibrant-primary: #4FC3F7;
-  --color-vibrant-primary-border: #0288D1;
-  --color-vibrant-secondary: #FF8A65;
-  --color-vibrant-secondary-border: #D84315;
-  --color-vibrant-success: #81C784;
-  --color-vibrant-success-border: #388E3C;
-  --color-vibrant-warning: #FFF176;
-  --color-vibrant-warning-border: #FBC02D;
-  --color-vibrant-accent: #FF5252;
-  --color-vibrant-accent-border: #D50000;
+  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --color-white: #FBFAF7;
+  --color-paper: #F4F1EA;
+  --color-paper-2: #ECE8DE;
+  --color-ink: #14192B;
+  --color-ink-2: #5B5F6B;
+  --color-rule: #D8D3C5;
+  --color-accent: #2B4BC4;
+  --color-accent-deep: #1F3A9E;
+
+  /* legado: mantidos para classes antigas, agora na nova paleta */
+  --color-vibrant-bg: #ECE8DE;
+  --color-vibrant-primary: #2B4BC4;
+  --color-vibrant-primary-border: #1F3A9E;
+  --color-vibrant-secondary: #B5532F;
+  --color-vibrant-secondary-border: #9A4224;
+  --color-vibrant-success: #4F7F5E;
+  --color-vibrant-success-border: #2F5D3F;
+  --color-vibrant-warning: #E6C35C;
+  --color-vibrant-warning-border: #B88A1E;
+  --color-vibrant-accent: #B3382F;
+  --color-vibrant-accent-border: #8F2A22;
 }
+
+@layer base {
+  html { font-feature-settings: "ss01", "tnum"; -webkit-font-smoothing: antialiased; }
+  body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; font-weight: 600; }
+  h2 { line-height: 1.05; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  input, select, textarea { font-family: inherit; }
+  table { font-variant-numeric: tabular-nums; }
+  ::selection { background: var(--color-accent); color: #fff; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--color-rule); border: 2px solid var(--color-paper); }
+}
+
+.label-mono {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+/* ===== Camada profissional para as telas internas ===== */
+#conteudo h1, #conteudo h2 { color: var(--color-ink); }
+#conteudo h2 + p { color: var(--color-ink-2); font-weight: 400; font-style: normal; }
+#conteudo button { border-radius: 2px; }
+#conteudo .rounded-full:is(button, a) { border-radius: 2px; }
+#conteudo input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),
+#conteudo select, #conteudo textarea {
+  background: var(--color-white); border: 1px solid var(--color-rule); border-radius: 2px; font-weight: 500;
+}
+#conteudo input:focus, #conteudo select:focus, #conteudo textarea:focus { border-color: var(--color-accent) !important; outline: none; box-shadow: 0 0 0 1px var(--color-accent); }
+#conteudo table th { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; font-weight: 500; }
+#conteudo .shadow-sm, #conteudo .shadow-md, #conteudo .shadow-inner { box-shadow: none; }
+#conteudo .uppercase { letter-spacing: .06em; }
+#conteudo button[class*="bg-[#B5532F]"], #conteudo button[class*="bg-[#2B4BC4]"], #conteudo button[class*="bg-[#E6C35C]"], #conteudo button[class*="bg-[#5E5A7A]"], #conteudo button[class*="bg-[#1F3A9E]"] {
+  background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink);
+}
+#conteudo button[class*="bg-[#B5532F]"]:hover, #conteudo button[class*="bg-[#2B4BC4]"]:hover, #conteudo button[class*="bg-[#E6C35C]"]:hover, #conteudo button[class*="bg-[#5E5A7A]"]:hover { background: var(--color-accent); filter: none; }
+#conteudo button[class*="bg-[#4F7F5E]"] { background: #2F5D3F; color: #fff; }
+#conteudo button[class*="bg-[#B3382F]"] { background: #8F2A22; color: #fff; }
+#conteudo button { letter-spacing: .02em; }
+#conteudo [class*="px-6 py-4"] { padding-block: .75rem; }

@@ -60,10 +60,35 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
     const { data: qData } = await supabase.from('questions').select('*').order('created_at', { ascending: false });
     const { data: eData } = await supabase.from('exams').select('*').order('created_at', { ascending: false });
     
-    if (qData) setQuestions(qData);
-    if (eData) setExams(eData);
+    if (qData) {
+      setQuestions(qData.map((q: any) => ({
+        ...q,
+        correctAnswer: q.correct_answer,
+        bnccCode: q.bncc_code,
+        imageDescription: q.image_description
+      })));
+    }
+    if (eData) {
+      setExams(eData.map((e: any) => ({
+        ...e,
+        questionsIds: e.questions_ids,
+        contentJson: e.content_json
+      })));
+    }
     setLoading(false);
   }
+
+  const handleDeleteQuestion = async (id: string) => {
+    if (!confirm('Deseja realmente excluir esta questão?')) return;
+    await supabase.from('questions').delete().eq('id', id);
+    fetchData();
+  };
+
+  const handleDeleteExam = async (id: string) => {
+    if (!confirm('Deseja realmente excluir esta prova?')) return;
+    await supabase.from('exams').delete().eq('id', id);
+    fetchData();
+  };
 
   const handleSaveQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,10 +96,22 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
 
     setSaving(true);
     try {
+      const dataToSave = {
+        ...editingQuestion,
+        correct_answer: editingQuestion.correctAnswer,
+        bncc_code: editingQuestion.bnccCode,
+        image_description: editingQuestion.imageDescription
+      };
+      
+      // Clean up camelCase keys before saving to DB
+      delete (dataToSave as any).correctAnswer;
+      delete (dataToSave as any).bnccCode;
+      delete (dataToSave as any).imageDescription;
+
       if (editingQuestion.id) {
-        await supabase.from('questions').update(editingQuestion).eq('id', editingQuestion.id);
+        await supabase.from('questions').update(dataToSave).eq('id', editingQuestion.id);
       } else {
-        await supabase.from('questions').insert([editingQuestion]);
+        await supabase.from('questions').insert([dataToSave]);
       }
       setIsQuestionModalOpen(false);
       setEditingQuestion(null);
@@ -216,8 +253,8 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-4">
-        <div className="w-12 h-12 border-4 border-[#FF8A65] border-t-transparent rounded-full animate-spin" />
-        <p className="font-bold text-[#FF8A65]">Carregando Banco de Questões...</p>
+        <div className="w-12 h-12 border border-[#B5532F] border-t-transparent rounded-full animate-spin" />
+        <p className="font-bold text-[#B5532F]">Carregando Banco de Questões...</p>
       </div>
     );
   }
@@ -225,43 +262,43 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
   return (
     <div className="space-y-8 pb-20">
       {/* Header Section */}
-      <div className="bg-gradient-to-r from-[#FF8A65] to-[#FFAB91] p-8 rounded-[40px] text-white shadow-xl relative overflow-hidden">
+      <div className="bg-ink p-8 rounded-sm text-white shadow-sm relative overflow-hidden">
         <div className="relative z-10">
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-3 bg-white/20 backdrop-blur-md rounded-2xl">
+            <div className="p-3 bg-white/20 rounded-sm">
               <Brain className="w-8 h-8 text-white" />
             </div>
-            <h1 className="text-4xl font-black">Geração de Provas</h1>
+            <h1 className="text-4xl font-semibold">Geração de Provas</h1>
           </div>
           <p className="text-white/90 font-bold max-w-2xl">
             Crie avaliações profissionais usando nosso banco de questões ou gere prompts otimizados para IAs externas.
           </p>
         </div>
-        <div className="absolute top-[-20px] right-[-20px] w-64 h-64 bg-white/10 rounded-full blur-3xl" />
+        <div className="absolute top-[-20px] right-[-20px] w-64 h-64 bg-white/10 rounded-full" />
       </div>
 
       {/* Tabs */}
-      <div className="flex p-1.5 bg-[#F5F5F5] rounded-[24px] gap-1">
+      <div className="flex p-1.5 bg-[#EFECE4] rounded-sm gap-1">
         <button
           onClick={() => setActiveTab('bank')}
-          className={`flex-1 flex items-center justify-center gap-2 py-4 rounded-[20px] font-black text-sm transition-all
-            ${activeTab === 'bank' ? 'bg-white text-[#FF8A65] shadow-md' : 'text-[#90A4AE] hover:bg-white/50'}`}
+          className={`flex-1 flex items-center justify-center gap-2 py-4 rounded-sm font-semibold text-sm transition-all
+            ${activeTab === 'bank' ? 'bg-white text-[#B5532F] shadow-md' : 'text-[#8A8D96] hover:bg-white/50'}`}
         >
           <Database className="w-5 h-5" />
           BANCO DE QUESTÕES
         </button>
         <button
           onClick={() => setActiveTab('generate')}
-          className={`flex-1 flex items-center justify-center gap-2 py-4 rounded-[20px] font-black text-sm transition-all
-            ${activeTab === 'generate' ? 'bg-white text-[#FF8A65] shadow-md' : 'text-[#90A4AE] hover:bg-white/50'}`}
+          className={`flex-1 flex items-center justify-center gap-2 py-4 rounded-sm font-semibold text-sm transition-all
+            ${activeTab === 'generate' ? 'bg-white text-[#B5532F] shadow-md' : 'text-[#8A8D96] hover:bg-white/50'}`}
         >
           <Sparkles className="w-5 h-5" />
           GERAR COM IA
         </button>
         <button
           onClick={() => setActiveTab('exams')}
-          className={`flex-1 flex items-center justify-center gap-2 py-4 rounded-[20px] font-black text-sm transition-all
-            ${activeTab === 'exams' ? 'bg-white text-[#FF8A65] shadow-md' : 'text-[#90A4AE] hover:bg-white/50'}`}
+          className={`flex-1 flex items-center justify-center gap-2 py-4 rounded-sm font-semibold text-sm transition-all
+            ${activeTab === 'exams' ? 'bg-white text-[#B5532F] shadow-md' : 'text-[#8A8D96] hover:bg-white/50'}`}
         >
           <FileText className="w-5 h-5" />
           PROVAS SALVAS
@@ -274,20 +311,20 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
           <div className="flex justify-between items-center flex-wrap gap-4">
             <div className="flex items-center gap-4 flex-1">
               <div className="relative flex-1 max-w-md">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#B0BEC5] w-5 h-5" />
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#C9C6BB] w-5 h-5" />
                 <input 
                   type="text" 
                   placeholder="Buscar questões..."
-                  className="w-full pl-12 pr-6 py-4 bg-white border-2 border-[#E1F5FE] rounded-[24px] outline-none focus:border-[#FF8A65] transition-all font-bold text-[#546E7A]"
+                  className="w-full pl-12 pr-6 py-4 bg-white border border-[#ECE8DE] rounded-sm outline-none focus:border-[#B5532F] transition-all font-bold text-[#5B5F6B]"
                 />
               </div>
-              <button className="p-4 bg-white border-2 border-[#E1F5FE] rounded-[20px] text-[#B0BEC5] hover:border-[#FF8A65] hover:text-[#FF8A65] transition-all">
+              <button className="p-4 bg-white border border-[#ECE8DE] rounded-sm text-[#C9C6BB] hover:border-[#B5532F] hover:text-[#B5532F] transition-all">
                 <Filter className="w-5 h-5" />
               </button>
             </div>
             <button 
               onClick={() => { setEditingQuestion({ turma: '3º Ano', difficulty: 'média', type: 'objetiva' }); setIsQuestionModalOpen(true); }}
-              className="px-8 py-4 bg-[#FF8A65] text-white rounded-[24px] font-black shadow-lg hover:scale-105 transition-all flex items-center gap-2"
+              className="px-8 py-4 bg-[#B5532F] text-white rounded-sm font-semibold shadow-sm  transition-all flex items-center gap-2"
             >
               <Plus className="w-5 h-5" />
               NOVA QUESTÃO
@@ -296,25 +333,25 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
 
           <div className="grid grid-cols-1 gap-4">
             {questions.length === 0 ? (
-              <div className="text-center py-20 bg-white rounded-[40px] border-4 border-dashed border-[#E1F5FE]">
-                <Database className="w-20 h-20 text-[#E1F5FE] mx-auto mb-4" />
-                <p className="text-[#90A4AE] font-black text-xl">Seu banco de questões está vazio</p>
-                <p className="text-[#B0BEC5] font-bold">Comece adicionando questões manualmente ou via IA</p>
+              <div className="text-center py-20 bg-white rounded-sm border border-dashed border-[#ECE8DE]">
+                <Database className="w-20 h-20 text-[#ECE8DE] mx-auto mb-4" />
+                <p className="text-[#8A8D96] font-semibold text-xl">Seu banco de questões está vazio</p>
+                <p className="text-[#C9C6BB] font-bold">Comece adicionando questões manualmente ou via IA</p>
               </div>
             ) : (
               questions.map(q => (
-                <div key={q.id} className="group bg-white p-6 rounded-[32px] border-2 border-[#E1F5FE] hover:border-[#FF8A65] transition-all relative">
+                <div key={q.id} className="group bg-white p-6 rounded-sm border border-[#ECE8DE] hover:border-[#B5532F] transition-all relative">
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex flex-wrap gap-2">
-                      <span className="px-3 py-1 bg-[#FFF3E0] text-[#E65100] rounded-full text-[10px] font-black uppercase">
+                      <span className="px-3 py-1 bg-[#F3E6DF] text-[#7A4E10] rounded-full text-[10px] font-semibold uppercase">
                         {q.subject}
                       </span>
-                      <span className="px-3 py-1 bg-[#E1F5FE] text-[#0277BD] rounded-full text-[10px] font-black uppercase">
+                      <span className="px-3 py-1 bg-[#ECE8DE] text-[#1F3A9E] rounded-full text-[10px] font-semibold uppercase">
                         {q.turma}
                       </span>
-                      <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase
-                        ${q.difficulty === 'fácil' ? 'bg-[#E8F5E9] text-[#2E7D32]' : 
-                          q.difficulty === 'média' ? 'bg-[#FFFDE7] text-[#F57F17]' : 'bg-[#FFEBEE] text-[#C62828]'}`}
+                      <span className={`px-3 py-1 rounded-full text-[10px] font-semibold uppercase
+                        ${q.difficulty === 'fácil' ? 'bg-[#E3EBE1] text-[#2F5D3F]' : 
+                          q.difficulty === 'média' ? 'bg-[#F6F0DA] text-[#7A5A10]' : 'bg-[#F3E0DC] text-[#8F2A22]'}`}
                       >
                         {q.difficulty}
                       </span>
@@ -322,30 +359,30 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
                     <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button 
                         onClick={() => { setEditingQuestion(q); setIsQuestionModalOpen(true); }}
-                        className="p-2 text-[#4FC3F7] hover:bg-[#E1F5FE] rounded-xl"
+                        className="p-2 text-[#2B4BC4] hover:bg-[#ECE8DE] rounded-sm"
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
                       <button 
                         onClick={() => handleDeleteQuestion(q.id)}
-                        className="p-2 text-[#FFAB91] hover:bg-[#FFEBEE] rounded-xl"
+                        className="p-2 text-[#D9A58E] hover:bg-[#F3E0DC] rounded-sm"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
-                  <p className="text-[#37474F] font-bold text-lg mb-4">{q.content}</p>
+                  <p className="text-[#2A2E3A] font-bold text-lg mb-4">{q.content}</p>
                   {q.options && q.options.length > 0 && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
                       {q.options.map((opt, idx) => (
-                        <div key={idx} className={`p-3 rounded-2xl border-2 text-sm font-bold ${opt === q.correctAnswer ? 'border-[#81C784] bg-[#E8F5E9] text-[#2E7D32]' : 'border-gray-100 text-[#78909C]'}`}>
+                        <div key={idx} className={`p-3 rounded-sm border text-sm font-bold ${opt === q.correctAnswer ? 'border-[#4F7F5E] bg-[#E3EBE1] text-[#2F5D3F]' : 'border-gray-100 text-[#767A85]'}`}>
                           {String.fromCharCode(97 + idx)}) {opt}
                         </div>
                       ))}
                     </div>
                   )}
                   {q.bnccCode && (
-                    <div className="text-[10px] font-bold text-[#B0BEC5]">BNCC: {q.bnccCode}</div>
+                    <div className="text-[10px] font-bold text-[#C9C6BB]">BNCC: {q.bnccCode}</div>
                   )}
                 </div>
               ))
@@ -358,29 +395,29 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
       {activeTab === 'generate' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Configuration Form */}
-          <div className="bg-white p-8 rounded-[40px] border-2 border-[#E1F5FE] shadow-sm space-y-6">
-            <h3 className="text-2xl font-black text-[#37474F] flex items-center gap-2">
-              <Settings className="w-6 h-6 text-[#FF8A65]" />
+          <div className="bg-white p-8 rounded-sm border border-[#ECE8DE] shadow-sm space-y-6">
+            <h3 className="text-2xl font-semibold text-[#2A2E3A] flex items-center gap-2">
+              <Settings className="w-6 h-6 text-[#B5532F]" />
               Parâmetros da Prova
             </h3>
             
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-xs font-black text-[#90A4AE] uppercase ml-2">Turma</label>
+                <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Turma</label>
                 <select 
                   value={promptParams.turma}
                   onChange={e => setPromptParams({...promptParams, turma: e.target.value})}
-                  className="w-full p-4 bg-[#F5F5F5] rounded-[20px] outline-none font-bold text-[#546E7A] border-2 border-transparent focus:border-[#FF8A65] transition-all"
+                  className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all"
                 >
                   {TURMAS.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-black text-[#90A4AE] uppercase ml-2">Disciplina</label>
+                <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Disciplina</label>
                 <select 
                   value={promptParams.subject}
                   onChange={e => setPromptParams({...promptParams, subject: e.target.value})}
-                  className="w-full p-4 bg-[#F5F5F5] rounded-[20px] outline-none font-bold text-[#546E7A] border-2 border-transparent focus:border-[#FF8A65] transition-all"
+                  className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all"
                 >
                   <option value="Português">Português</option>
                   <option value="Matemática">Matemática</option>
@@ -394,34 +431,34 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-black text-[#90A4AE] uppercase ml-2">Tema / Conteúdo</label>
+              <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Tema / Conteúdo</label>
               <input 
                 type="text" 
                 placeholder="Ex: Adição com reserva, Ciclo da água..."
                 value={promptParams.theme}
                 onChange={e => setPromptParams({...promptParams, theme: e.target.value})}
-                className="w-full p-4 bg-[#F5F5F5] rounded-[20px] outline-none font-bold text-[#546E7A] border-2 border-transparent focus:border-[#FF8A65] transition-all"
+                className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-xs font-black text-[#90A4AE] uppercase ml-2">Tipo</label>
+                <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Tipo</label>
                 <select 
                   value={promptParams.type}
                   onChange={e => setPromptParams({...promptParams, type: e.target.value})}
-                  className="w-full p-4 bg-[#F5F5F5] rounded-[20px] outline-none font-bold text-[#546E7A] border-2 border-transparent focus:border-[#FF8A65] transition-all"
+                  className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all"
                 >
                   {ACTIVITY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-black text-[#90A4AE] uppercase ml-2">Qtd. Questões</label>
+                <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Qtd. Questões</label>
                 <input 
                   type="number" 
                   value={promptParams.quantity}
                   onChange={e => setPromptParams({...promptParams, quantity: parseInt(e.target.value)})}
-                  className="w-full p-4 bg-[#F5F5F5] rounded-[20px] outline-none font-bold text-[#546E7A] border-2 border-transparent focus:border-[#FF8A65] transition-all"
+                  className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all"
                 />
               </div>
             </div>
@@ -432,32 +469,32 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
                   type="checkbox" 
                   checked={promptParams.gabarito}
                   onChange={e => setPromptParams({...promptParams, gabarito: e.target.checked})}
-                  className="w-5 h-5 accent-[#FF8A65]"
+                  className="w-5 h-5 accent-[#B5532F]"
                 />
-                <span className="font-bold text-[#546E7A] group-hover:text-[#FF8A65] transition-colors">Incluir Gabarito</span>
+                <span className="font-bold text-[#5B5F6B] group-hover:text-[#B5532F] transition-colors">Incluir Gabarito</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer group">
                 <input 
                   type="checkbox" 
                   checked={promptParams.images}
                   onChange={e => setPromptParams({...promptParams, images: e.target.checked})}
-                  className="w-5 h-5 accent-[#FF8A65]"
+                  className="w-5 h-5 accent-[#B5532F]"
                 />
-                <span className="font-bold text-[#546E7A] group-hover:text-[#FF8A65] transition-colors">Dicas de Imagens</span>
+                <span className="font-bold text-[#5B5F6B] group-hover:text-[#B5532F] transition-colors">Dicas de Imagens</span>
               </label>
             </div>
 
             <div className="flex gap-4 pt-4">
               <button 
                 onClick={() => generateAIPrompt('bank')}
-                className="flex-1 py-4 bg-white border-2 border-[#FF8A65] text-[#FF8A65] rounded-[24px] font-black shadow-md hover:bg-[#FFF3E0] transition-all flex items-center justify-center gap-2"
+                className="flex-1 py-4 bg-white border border-[#B5532F] text-[#B5532F] rounded-sm font-semibold shadow-md hover:bg-[#F3E6DF] transition-all flex items-center justify-center gap-2"
               >
                 <Database className="w-5 h-5" />
                 GERAR PARA BANCO
               </button>
               <button 
                 onClick={() => generateAIPrompt('exam')}
-                className="flex-1 py-4 bg-gradient-to-r from-[#FF8A65] to-[#FFAB91] text-white rounded-[24px] font-black shadow-lg hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2"
+                className="flex-1 py-4 bg-ink text-white rounded-sm font-semibold shadow-sm hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2"
               >
                 <Sparkles className="w-5 h-5" />
                 GERAR PROVA COMPLETA
@@ -466,17 +503,17 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
           </div>
 
           {/* Prompt Output & Import */}
-          <div className="bg-[#37474F] p-8 rounded-[40px] shadow-2xl relative overflow-hidden flex flex-col min-h-[500px]">
+          <div className="bg-[#2A2E3A] p-8 rounded-sm shadow-sm relative overflow-hidden flex flex-col min-h-[500px]">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-black text-white flex items-center gap-2">
-                <Copy className="w-5 h-5 text-[#FFAB91]" />
+              <h3 className="text-xl font-semibold text-white flex items-center gap-2">
+                <Copy className="w-5 h-5 text-[#D9A58E]" />
                 {importMode ? 'Importar Questões (JSON)' : 'Prompt para IA Externa'}
               </h3>
               <div className="flex gap-2">
                 {generatedPrompt && !importMode && (
                   <button 
                     onClick={() => { setImportMode(true); setImportJson(''); }}
-                    className="px-4 py-2 bg-[#FFAB91] text-[#37474F] rounded-xl font-black text-xs hover:bg-white transition-all flex items-center gap-2"
+                    className="px-4 py-2 bg-[#D9A58E] text-[#2A2E3A] rounded-sm font-semibold text-xs hover:bg-white transition-all flex items-center gap-2"
                   >
                     <Download className="w-4 h-4" />
                     IMPORTAR RESPOSTA
@@ -485,7 +522,7 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
                 {importMode && (
                   <button 
                     onClick={() => setImportMode(false)}
-                    className="px-4 py-2 bg-white/10 text-white rounded-xl font-black text-xs hover:bg-white/20 transition-all"
+                    className="px-4 py-2 bg-white/10 text-white rounded-sm font-semibold text-xs hover:bg-white/20 transition-all"
                   >
                     VOLTAR AO PROMPT
                   </button>
@@ -493,8 +530,8 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
                 {generatedPrompt && !importMode && (
                   <button 
                     onClick={handleCopyPrompt}
-                    className={`px-4 py-2 rounded-xl font-black text-xs transition-all flex items-center gap-2
-                      ${copySuccess ? 'bg-[#81C784] text-white' : 'bg-white/10 text-[#FFAB91] hover:bg-white/20'}`}
+                    className={`px-4 py-2 rounded-sm font-semibold text-xs transition-all flex items-center gap-2
+                      ${copySuccess ? 'bg-[#4F7F5E] text-white' : 'bg-white/10 text-[#D9A58E] hover:bg-white/20'}`}
                   >
                     {copySuccess ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                     {copySuccess ? 'COPIADO!' : 'COPIAR PROMPT'}
@@ -509,19 +546,19 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
                 <textarea 
                   value={importJson}
                   onChange={e => setImportJson(e.target.value)}
-                  className="flex-1 bg-white/5 rounded-[24px] p-6 font-mono text-sm text-[#B0BEC5] outline-none border border-white/10 focus:border-[#FFAB91] transition-all resize-none"
+                  className="flex-1 bg-white/5 rounded-sm p-6 font-mono text-sm text-[#C9C6BB] outline-none border border-white/10 focus:border-[#D9A58E] transition-all resize-none"
                   placeholder='[ { "content": "...", ... } ]'
                 />
                 <button 
                   onClick={handleImportJson}
                   disabled={!importJson || saving}
-                  className="w-full py-4 bg-[#81C784] text-white rounded-[20px] font-black shadow-lg hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
+                  className="w-full py-4 bg-[#4F7F5E] text-white rounded-sm font-semibold shadow-sm hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
                 >
                   {saving ? 'PROCESSANDO...' : 'CONFIRMAR IMPORTAÇÃO'}
                 </button>
               </div>
             ) : generatedPrompt ? (
-              <div className="flex-1 bg-white/5 rounded-[24px] p-6 font-mono text-sm text-[#B0BEC5] overflow-y-auto whitespace-pre-wrap leading-relaxed border border-white/10">
+              <div className="flex-1 bg-white/5 rounded-sm p-6 font-mono text-sm text-[#C9C6BB] overflow-y-auto whitespace-pre-wrap leading-relaxed border border-white/10">
                 {generatedPrompt}
               </div>
             ) : (
@@ -531,8 +568,8 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
               </div>
             )}
             
-            <div className="mt-6 p-4 bg-[#FF8A65]/10 rounded-2xl border border-[#FF8A65]/20">
-              <p className="text-[10px] font-black text-[#FFAB91] uppercase mb-1">Dica de Especialista</p>
+            <div className="mt-6 p-4 bg-[#B5532F]/10 rounded-sm border border-[#B5532F]/20">
+              <p className="text-[10px] font-semibold text-[#D9A58E] uppercase mb-1">Dica de Especialista</p>
               <p className="text-xs text-white/70">Copie o código acima e cole no Claude, ChatGPT ou Gemini para receber sua prova pronta em segundos.</p>
             </div>
           </div>
@@ -544,30 +581,33 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {exams.length === 0 ? (
-              <div className="col-span-full text-center py-20 bg-white rounded-[40px] border-4 border-dashed border-[#E1F5FE]">
-                <FileText className="w-20 h-20 text-[#E1F5FE] mx-auto mb-4" />
-                <p className="text-[#90A4AE] font-black text-xl">Nenhuma prova salva ainda</p>
-                <p className="text-[#B0BEC5] font-bold">Gere provas usando o banco de questões</p>
+              <div className="col-span-full text-center py-20 bg-white rounded-sm border border-dashed border-[#ECE8DE]">
+                <FileText className="w-20 h-20 text-[#ECE8DE] mx-auto mb-4" />
+                <p className="text-[#8A8D96] font-semibold text-xl">Nenhuma prova salva ainda</p>
+                <p className="text-[#C9C6BB] font-bold">Gere provas usando o banco de questões</p>
               </div>
             ) : (
               exams.map(exam => (
-                <div key={exam.id} className="bg-white p-6 rounded-[32px] border-2 border-[#E1F5FE] hover:shadow-xl transition-all flex flex-col gap-4">
+                <div key={exam.id} className="bg-white p-6 rounded-sm border border-[#ECE8DE] hover:shadow-sm transition-all flex flex-col gap-4">
                   <div className="flex justify-between items-start">
-                    <div className="p-3 bg-[#FFF3E0] rounded-2xl">
-                      <FileText className="w-6 h-6 text-[#E65100]" />
+                    <div className="p-3 bg-[#F3E6DF] rounded-sm">
+                      <FileText className="w-6 h-6 text-[#7A4E10]" />
                     </div>
-                    <span className="text-[10px] font-black text-[#B0BEC5]">{new Date(exam.created_at).toLocaleDateString()}</span>
+                    <span className="text-[10px] font-semibold text-[#C9C6BB]">{new Date(exam.created_at).toLocaleDateString()}</span>
                   </div>
                   <div>
-                    <h4 className="text-xl font-black text-[#37474F]">{exam.title}</h4>
-                    <p className="text-sm font-bold text-[#90A4AE]">{exam.subject} • {exam.turma}</p>
+                    <h4 className="text-xl font-semibold text-[#2A2E3A]">{exam.title}</h4>
+                    <p className="text-sm font-bold text-[#8A8D96]">{exam.subject} • {exam.turma}</p>
                   </div>
                   <div className="flex items-center gap-2 mt-2">
-                    <button className="flex-1 py-3 bg-[#E1F5FE] text-[#0277BD] rounded-xl font-black text-xs hover:bg-[#B3E5FC] transition-all flex items-center justify-center gap-2">
+                    <button className="flex-1 py-3 bg-[#ECE8DE] text-[#1F3A9E] rounded-sm font-semibold text-xs hover:bg-[#C9D2F0] transition-all flex items-center justify-center gap-2">
                       <Printer className="w-4 h-4" />
                       IMPRIMIR
                     </button>
-                    <button className="p-3 bg-[#FFEBEE] text-[#C62828] rounded-xl hover:bg-[#FFCDD2] transition-all">
+                    <button 
+                      onClick={() => handleDeleteExam(exam.id)}
+                      className="p-3 bg-[#F3E0DC] text-[#8F2A22] rounded-sm hover:bg-[#EBC9C3] transition-all"
+                    >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -580,10 +620,10 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
 
       {/* Question Modal */}
       {isQuestionModalOpen && (
-        <div className="fixed inset-0 bg-[#37474F]/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-2xl rounded-[40px] shadow-2xl overflow-hidden animate-in zoom-in duration-300">
-            <div className="p-8 bg-gradient-to-r from-[#FF8A65] to-[#FFAB91] text-white flex justify-between items-center">
-              <h2 className="text-2xl font-black flex items-center gap-2">
+        <div className="fixed inset-0 bg-[#2A2E3A]/80 z-50 flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-2xl rounded-sm shadow-sm overflow-hidden animate-in zoom-in duration-300">
+            <div className="p-8 bg-ink text-white flex justify-between items-center">
+              <h2 className="text-2xl font-semibold flex items-center gap-2">
                 <Database className="w-6 h-6" />
                 {editingQuestion?.id ? 'Editar Questão' : 'Nova Questão'}
               </h2>
@@ -594,11 +634,11 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
             <form onSubmit={handleSaveQuestion} className="p-8 space-y-6">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-black text-[#90A4AE] uppercase ml-2">Disciplina</label>
+                  <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Disciplina</label>
                   <select 
                     value={editingQuestion?.subject}
                     onChange={e => setEditingQuestion({...editingQuestion, subject: e.target.value})}
-                    className="w-full p-4 bg-[#F5F5F5] rounded-[20px] outline-none font-bold text-[#546E7A] border-2 border-transparent focus:border-[#FF8A65] transition-all"
+                    className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all"
                   >
                     <option value="Português">Português</option>
                     <option value="Matemática">Matemática</option>
@@ -608,11 +648,11 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-black text-[#90A4AE] uppercase ml-2">Turma</label>
+                  <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Turma</label>
                   <select 
                     value={editingQuestion?.turma}
                     onChange={e => setEditingQuestion({...editingQuestion, turma: e.target.value})}
-                    className="w-full p-4 bg-[#F5F5F5] rounded-[20px] outline-none font-bold text-[#546E7A] border-2 border-transparent focus:border-[#FF8A65] transition-all"
+                    className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all"
                   >
                     {TURMAS.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
@@ -620,43 +660,76 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-black text-[#90A4AE] uppercase ml-2">Enunciado da Questão</label>
+                <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Enunciado da Questão</label>
                 <textarea 
                   value={editingQuestion?.content}
                   onChange={e => setEditingQuestion({...editingQuestion, content: e.target.value})}
                   rows={4}
-                  className="w-full p-4 bg-[#F5F5F5] rounded-[20px] outline-none font-bold text-[#546E7A] border-2 border-transparent focus:border-[#FF8A65] transition-all resize-none"
+                  className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all resize-none"
                   placeholder="Escreva aqui a pergunta..."
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-black text-[#90A4AE] uppercase ml-2">Dificuldade</label>
+                  <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Dificuldade</label>
                   <select 
                     value={editingQuestion?.difficulty}
                     onChange={e => setEditingQuestion({...editingQuestion, difficulty: e.target.value as any})}
-                    className="w-full p-4 bg-[#F5F5F5] rounded-[20px] outline-none font-bold text-[#546E7A] border-2 border-transparent focus:border-[#FF8A65] transition-all"
+                    className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all"
                   >
                     {DIFFICULTY_LEVELS.map(d => <option key={d} value={d}>{d}</option>)}
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-black text-[#90A4AE] uppercase ml-2">Código BNCC (Opcional)</label>
+                  <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Código BNCC (Opcional)</label>
                   <input 
                     type="text" 
-                    value={editingQuestion?.bnccCode}
+                    value={editingQuestion?.bnccCode || ''}
                     onChange={e => setEditingQuestion({...editingQuestion, bnccCode: e.target.value})}
-                    className="w-full p-4 bg-[#F5F5F5] rounded-[20px] outline-none font-bold text-[#546E7A] border-2 border-transparent focus:border-[#FF8A65] transition-all"
+                    className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all"
                     placeholder="Ex: EF03MA01"
                   />
                 </div>
               </div>
 
+              {editingQuestion?.type === 'objetiva' && (
+                <div className="space-y-4">
+                  <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Alternativas</label>
+                  <div className="grid grid-cols-1 gap-3">
+                    {['A', 'B', 'C', 'D'].map((letter, idx) => (
+                      <div key={letter} className="flex gap-2">
+                        <div className={`w-12 flex items-center justify-center font-semibold rounded-sm border ${editingQuestion.correctAnswer === (editingQuestion.options?.[idx] || '') && editingQuestion.options?.[idx] ? 'bg-[#4F7F5E] border-[#2F5D3F] text-white' : 'bg-gray-100 text-gray-400'}`}>
+                          {letter}
+                        </div>
+                        <input 
+                          type="text"
+                          value={editingQuestion.options?.[idx] || ''}
+                          onChange={e => {
+                            const newOptions = [...(editingQuestion.options || ['', '', '', ''])];
+                            newOptions[idx] = e.target.value;
+                            setEditingQuestion({...editingQuestion, options: newOptions});
+                          }}
+                          className="flex-1 p-3 bg-[#EFECE4] rounded-sm outline-none font-bold text-sm"
+                          placeholder={`Opção ${letter}...`}
+                        />
+                        <button 
+                          type="button"
+                          onClick={() => setEditingQuestion({...editingQuestion, correctAnswer: editingQuestion.options?.[idx]})}
+                          className={`px-4 rounded-sm font-semibold text-[10px] border-b transition-all ${editingQuestion.correctAnswer === (editingQuestion.options?.[idx] || '') && editingQuestion.options?.[idx] ? 'bg-[#4F7F5E] border-[#2F5D3F] text-white' : 'bg-white border-gray-200 text-gray-400'}`}
+                        >
+                          CORRETA
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <button 
                 type="submit" 
                 disabled={saving}
-                className="w-full py-5 bg-[#FF8A65] text-white rounded-[24px] font-black text-lg shadow-lg hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 disabled:opacity-50"
+                className="w-full py-5 bg-[#B5532F] text-white rounded-sm font-semibold text-lg shadow-sm hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 disabled:opacity-50"
               >
                 {saving ? 'Salvando...' : 'SALVAR QUESTÃO'}
               </button>
