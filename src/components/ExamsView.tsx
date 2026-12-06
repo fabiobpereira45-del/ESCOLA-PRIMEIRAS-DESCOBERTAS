@@ -125,7 +125,7 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
   const handleImportJson = async () => {
     try {
       // Tolerante: remove cercas de código (```json) e extrai o primeiro array/objeto JSON
-      const cleaned = importJson.replace(/```(?:json)?/gi, '').trim();
+      const cleaned = importJson.replace(/```(?:json)?/gi, '').replace(/&#x20;/g, ' ').replace(/\\(?!["\\/bfnrtu])/g, '').trim();
       const start = cleaned.search(/[\[{]/);
       const end = Math.max(cleaned.lastIndexOf(']'), cleaned.lastIndexOf('}'));
       if (start === -1 || end <= start) {
@@ -135,8 +135,14 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
       const data = JSON.parse(cleaned.slice(start, end + 1));
       const questionsToImport = Array.isArray(data) ? data : [data];
       
-      const formatted = questionsToImport.map(q => ({
-        content: q.content,
+      // Extrai notas do tipo "(Inserir imagem ...)" do enunciado para o campo de imagem
+      const imgNote = /\s*\((?:inserir|insira)\s+imagem[^)]*\)\s*/i;
+      const formatted = questionsToImport.map(q => {
+        const raw = String(q.content ?? '');
+        const note = raw.match(/\(\s*(?:inserir|insira)\s+imagem\s*(?:de|do|da|das|dos)?\s*([^)]*)\)/i);
+        return {
+        content: raw.replace(imgNote, ' ').replace(/\s{2,}/g, ' ').trim(),
+        image_description: q.imageDescription || q.image_description || (note ? note[1].trim().replace(/\.$/, '') : ''),
         subject: promptParams.subject,
         turma: promptParams.turma,
         type: q.type || 'objetiva',
@@ -144,7 +150,7 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
         options: q.options || [],
         correct_answer: q.correctAnswer || '',
         bncc_code: q.bnccCode || ''
-      }));
+      };});
 
       setSaving(true);
       await supabase.from('questions').insert(formatted);
@@ -178,14 +184,19 @@ IMPORTANTE: Retorne APENAS um array JSON válido (sem explicações antes ou dep
     "difficulty": "fácil",
     "options": ["Opção A", "Opção B", "Opção C", "Opção D"],
     "correctAnswer": "Opção A",
-    "bnccCode": "EF01MA01"
+    "bnccCode": "EF01MA01"${promptParams.images ? `,
+    "imageDescription": "Descrição objetiva da ilustração que acompanha a questão (o que desenhar/inserir)"` : ''}
   }
 ]
 
 Regras:
 - Use linguagem adequada para crianças de ${ageMap[promptParams.turma] || '7-10'} anos.
 - Se for G1 ou G2, foque em comandos simples e descreva no enunciado onde entraria uma imagem.
-- Inclua habilidades da BNCC.`;
+- Inclua habilidades da BNCC.${promptParams.images ? `
+- Sempre que a questão depender de uma figura, descreva a imagem SOMENTE no campo "imageDescription" (ex.: "Quatro figuras lado a lado: bola, casa, gato e flor"). Não escreva "(Inserir imagem...)" nem referências a imagem dentro de "content"; em "content" use apenas o enunciado.
+- Se a questão não precisar de imagem, use "imageDescription": "".` : `
+- Não use imagens: o enunciado deve ser compreensível só com texto.`}
+- Não use barra invertida nem entidades HTML; devolva JSON puro.`;
       setGeneratedPrompt(prompt);
       return;
     }
