@@ -66,7 +66,8 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
         ...q,
         correctAnswer: q.correct_answer,
         bnccCode: q.bncc_code,
-        imageDescription: q.image_description
+        imageDescription: q.image_description,
+        imageUrl: q.image_url
       })));
     }
     if (eData) {
@@ -78,6 +79,57 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
     }
     setLoading(false);
   }
+
+  const [imgLoading, setImgLoading] = useState<string | null>(null);
+
+  // Gera a imagem pela função serverless e reduz para ~480px JPEG (leve para guardar no banco)
+  const requestImage = async (description: string): Promise<string> => {
+    const resp = await fetch('/api/generate-image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description })
+    });
+    let payload: any = {};
+    try { payload = await resp.json(); } catch { /* resposta não-JSON */ }
+    if (!resp.ok || !payload.image) throw new Error(payload.error || 'Não foi possível gerar a imagem.');
+    return await new Promise<string>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 480 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        const ctx = c.getContext('2d')!;
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => reject(new Error('Imagem retornada é inválida.'));
+      img.src = payload.image;
+    });
+  };
+
+  const generateForEditing = async () => {
+    const d = editingQuestion?.imageDescription?.trim();
+    if (!d) { alert('Escreva a descrição da imagem primeiro.'); return; }
+    setImgLoading('editing');
+    try {
+      const url = await requestImage(d);
+      setEditingQuestion({ ...editingQuestion, imageUrl: url });
+    } catch (e: any) { alert(e.message); } finally { setImgLoading(null); }
+  };
+
+  const generateForQuestion = async (q: Question) => {
+    if (!q.imageDescription) return;
+    setImgLoading(q.id);
+    try {
+      const url = await requestImage(q.imageDescription);
+      const { error } = await supabase.from('questions').update({ image_url: url }).eq('id', q.id);
+      if (error) throw new Error('Não foi possível salvar a imagem. Confirme se a coluna image_url existe na tabela questions (veja supabase_schema.sql).');
+      fetchData();
+    } catch (e: any) { alert(e.message); } finally { setImgLoading(null); }
+  };
 
   const handleDeleteQuestion = async (id: string) => {
     if (!confirm('Deseja realmente excluir esta questão?')) return;
@@ -108,6 +160,8 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
       delete (dataToSave as any).correctAnswer;
       delete (dataToSave as any).bnccCode;
       delete (dataToSave as any).imageDescription;
+      delete (dataToSave as any).imageUrl;
+      if (editingQuestion.imageUrl !== undefined) (dataToSave as any).image_url = editingQuestion.imageUrl || null;
 
       if (editingQuestion.id) {
         await supabase.from('questions').update(dataToSave).eq('id', editingQuestion.id);
@@ -393,6 +447,16 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
                     </div>
                   </div>
                   <p className="text-[#2A2E3A] font-bold text-lg mb-4">{q.content}</p>
+                  {q.imageUrl && <img src={q.imageUrl} alt={q.imageDescription || 'Ilustração da questão'} className="max-h-48 border border-rule mb-4" />}
+                  {!q.imageUrl && q.imageDescription && (
+                    <div className="flex items-center justify-between gap-4 border border-dashed border-rule p-3 mb-4 text-sm">
+                      <span className="text-ink-2"><span className="label-mono mr-2">Imagem</span>{q.imageDescription}</span>
+                      <button type="button" onClick={() => generateForQuestion(q)} disabled={imgLoading === q.id}
+                        className="shrink-0 px-3 h-8 bg-ink text-paper text-xs font-medium hover:bg-accent disabled:opacity-50">
+                        {imgLoading === q.id ? 'Gerando…' : 'Gerar imagem'}
+                      </button>
+                    </div>
+                  )}
                   {q.options && q.options.length > 0 && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
                       {q.options.map((opt, idx) => (
@@ -689,6 +753,29 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
                   className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F] transition-all resize-none"
                   placeholder="Escreva aqui a pergunta..."
                 />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-[#8A8D96] uppercase ml-2">Imagem da questão (opcional)</label>
+                <textarea
+                  value={editingQuestion?.imageDescription || ''}
+                  onChange={e => setEditingQuestion({...editingQuestion, imageDescription: e.target.value})}
+                  rows={2}
+                  className="w-full p-4 bg-[#EFECE4] rounded-sm outline-none font-bold text-[#5B5F6B] border border-transparent focus:border-[#B5532F]"
+                  placeholder="Descreva a figura: ex. uma bola, uma casa, um gato e uma flor lado a lado"
+                />
+                <div className="flex items-start gap-4">
+                  <button type="button" onClick={generateForEditing} disabled={imgLoading === 'editing'}
+                    className="px-4 h-10 bg-ink text-paper text-sm font-medium hover:bg-accent disabled:opacity-50">
+                    {imgLoading === 'editing' ? 'Gerando imagem…' : editingQuestion?.imageUrl ? 'Gerar outra imagem' : 'Gerar imagem com IA'}
+                  </button>
+                  {editingQuestion?.imageUrl && (
+                    <>
+                      <img src={editingQuestion.imageUrl} alt="Pré-visualização" className="h-24 border border-rule" />
+                      <button type="button" onClick={() => setEditingQuestion({...editingQuestion, imageUrl: ''})} className="text-xs underline underline-offset-4 hover:text-[#8F2A22]">Remover</button>
+                    </>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">

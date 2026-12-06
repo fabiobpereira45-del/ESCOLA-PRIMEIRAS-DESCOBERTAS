@@ -239,3 +239,6 @@ ALTER TABLE public.exams DISABLE ROW LEVEL SECURITY;
 
 -- Opcional: Se preferir MANTER o RLS ativo mas permitir acesso total (menos seguro, mas funciona):
 -- CREATE POLICY "Permitir tudo" ON public.announcements FOR ALL USING (true) WITH CHECK (true);
+
+-- Imagem gerada (data URL redimensionada) para cada questão
+ALTER TABLE public.questions ADD COLUMN IF NOT EXISTS image_url TEXT;

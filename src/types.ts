@@ -157,6 +157,7 @@ export interface Question {
   correctAnswer?: string;
   bnccCode?: string;
   imageDescription?: string;
+  imageUrl?: string;
 }
 
 export interface Exam {
