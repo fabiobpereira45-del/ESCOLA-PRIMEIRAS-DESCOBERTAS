@@ -242,3 +242,15 @@ ALTER TABLE public.exams DISABLE ROW LEVEL SECURITY;
 
 -- Imagem gerada (data URL redimensionada) para cada questão
 ALTER TABLE public.questions ADD COLUMN IF NOT EXISTS image_url TEXT;
+
+-- Agenda escolar (registrada pela direção; visível a professores e alunos)
+CREATE TABLE IF NOT EXISTS public.agenda_events (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    created_at TIMESTAMPTZ DEFAULT now(),
+    title TEXT NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE,
+    category TEXT DEFAULT 'Evento',
+    description TEXT
+);
+ALTER TABLE public.agenda_events DISABLE ROW LEVEL SECURITY;

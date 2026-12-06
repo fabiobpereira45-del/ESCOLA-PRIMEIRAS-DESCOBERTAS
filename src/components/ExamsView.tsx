@@ -81,6 +81,37 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
   }
 
   const [imgLoading, setImgLoading] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
+
+  // Envia PDF/TXT para a função serverless, que extrai as questões e devolve o JSON de importação
+  const handleExtractFile = async (file: File) => {
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (isPdf && file.size > 3 * 1024 * 1024) {
+      alert('PDF acima de 3 MB. Divida o arquivo em partes menores ou cole o texto da prova.');
+      return;
+    }
+    setExtracting(true);
+    try {
+      let body: any = { subject: promptParams.subject, turma: promptParams.turma };
+      if (isPdf) {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        body.pdfBase64 = btoa(bin);
+      } else {
+        body.text = await file.text();
+      }
+      const resp = await fetch('/api/extract-questions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      let payload: any = {};
+      try { payload = await resp.json(); } catch { /* não-JSON */ }
+      if (!resp.ok || !payload.questions) throw new Error(payload.error || 'Não foi possível extrair as questões.');
+      setImportJson(JSON.stringify(payload.questions, null, 2));
+    } catch (e: any) {
+      alert(e.message);
+    } finally {
+      setExtracting(false);
+    }
+  };
 
   // Gera a imagem pela função serverless e reduz para ~480px JPEG (leve para guardar no banco)
   const requestImage = async (description: string): Promise<string> => {
@@ -595,6 +626,14 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
                 {importMode ? 'Importar Questões (JSON)' : 'Prompt para IA Externa'}
               </h3>
               <div className="flex gap-2">
+                {!importMode && (
+                  <button
+                    onClick={() => { setImportMode(true); setImportJson(''); }}
+                    className="px-4 py-2 bg-white/10 text-white rounded-sm font-semibold text-xs hover:bg-white/20 transition-all"
+                  >
+                    IMPORTAR DE PDF
+                  </button>
+                )}
                 {generatedPrompt && !importMode && promptPurpose === 'bank' && (
                   <button 
                     onClick={() => { setImportMode(true); setImportJson(''); }}
@@ -627,7 +666,15 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
 
             {importMode ? (
               <div className="flex-1 flex flex-col gap-4">
-                <p className="text-white/60 text-xs font-bold">Cole abaixo o JSON gerado pela IA para alimentar o seu banco de questões automaticamente.</p>
+                <label className="flex items-center justify-between gap-4 border border-dashed border-white/30 p-4 cursor-pointer hover:border-white/60 transition-colors">
+                  <span className="text-white/80 text-sm">
+                    {extracting ? 'Lendo o documento e extraindo as questões…' : 'Enviar PDF ou TXT de uma prova (até 3 MB) para extrair as questões'}
+                  </span>
+                  <span className="px-3 py-1.5 bg-white text-ink text-xs font-semibold shrink-0">Escolher arquivo</span>
+                  <input type="file" accept=".pdf,.txt,application/pdf,text/plain" className="sr-only" disabled={extracting}
+                    onChange={e => { const f = e.target.files?.[0]; if (f) handleExtractFile(f); e.target.value = ''; }} />
+                </label>
+                <p className="text-white/60 text-xs font-bold">Disciplina e turma são as selecionadas ao lado ({promptParams.subject} · {promptParams.turma}). Confira o resultado abaixo antes de confirmar, ou cole aqui o JSON gerado por outra IA.</p>
                 <textarea 
                   value={importJson}
                   onChange={e => setImportJson(e.target.value)}

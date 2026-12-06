@@ -7,10 +7,9 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Student, Teacher, Announcement, DirectiveMember, FinancialRecord, User, Class } from './types';
 import FinanceView from './components/FinanceView';
-import LibraryView from './components/LibraryView';
 import GradesView from './components/GradesView';
 import CarneView from './components/CarneView';
-import EADPortal from './components/EADPortal';
+import AgendaView from './components/AgendaView';
 import LoginView from './components/LoginView';
 import SubjectsView from './components/SubjectsView';
 import AttendanceView from './components/AttendanceView';
@@ -25,7 +24,7 @@ import SettingsView from './components/SettingsView';
 import ExamsView from './components/ExamsView';
 import { supabase } from './lib/supabase';
 
-type View = 'dashboard' | 'students' | 'classes' | 'subjects' | 'attendance' | 'teachers' | 'grades' | 'exams' | 'communication' | 'library' | 'financial' | 'carne' | 'ead' | 'inventory' | 'photos' | 'directive' | 'settings';
+type View = 'agenda' | 'dashboard' | 'students' | 'classes' | 'subjects' | 'attendance' | 'teachers' | 'grades' | 'exams' | 'communication' | 'financial' | 'carne' | 'inventory' | 'photos' | 'directive' | 'settings';
 
 export default function App() {
   const [currentView, setCurrentView] = useState<View>('dashboard');
@@ -54,7 +53,6 @@ export default function App() {
   const [inventory, setInventory] = useState<any[]>([]);
   const [albums, setAlbums] = useState<any[]>([]);
   const [financialRecords, setFinancialRecords] = useState<FinancialRecord[]>([]);
-  const [libraryBooks, setLibraryBooks] = useState<any[]>([]);
 
   useEffect(() => {
     async function loadData() {
@@ -84,9 +82,6 @@ export default function App() {
 
       const { data: finData } = await supabase.from('financial_records').select('*');
       if (finData) setFinancialRecords(finData as any);
-
-      const { data: bookData } = await supabase.from('books').select('*');
-      if (bookData) setLibraryBooks(bookData as any);
 
       const { data: dirData } = await supabase.from('directive').select('*');
       if (dirData) setDirectiveMembers(dirData as any);
@@ -120,11 +115,10 @@ export default function App() {
     { id: 'teachers', label: 'Professores' },
     { id: 'grades', label: 'Notas' },
     { id: 'exams', label: 'Provas/IA' },
+    { id: 'agenda', label: 'Agenda' },
     { id: 'communication', label: 'Recados' },
-    { id: 'library', label: 'Biblioteca' },
     { id: 'financial', label: 'Financeiro' },
     { id: 'carne', label: 'Gerar Carnê' },
-    { id: 'ead', label: 'EAD' },
     { id: 'inventory', label: 'Estoque' },
     { id: 'photos', label: 'Fotos' },
     { id: 'directive', label: 'Diretoria' },
@@ -135,10 +129,10 @@ export default function App() {
     if (!currentUser) return false;
     if (currentUser.role === 'admin') return true;
     if (currentUser.role === 'teacher') {
-      return ['dashboard', 'attendance', 'grades', 'exams', 'communication', 'library', 'photos', 'directive'].includes(item.id);
+      return ['dashboard', 'agenda', 'attendance', 'grades', 'exams', 'communication', 'photos', 'directive'].includes(item.id);
     }
     if (currentUser.role === 'student') {
-      return ['dashboard', 'ead', 'grades', 'library', 'communication'].includes(item.id);
+      return ['dashboard', 'agenda', 'grades', 'communication'].includes(item.id);
     }
     return false;
   });
@@ -245,14 +239,9 @@ export default function App() {
 
               {currentView === 'students' && <StudentsView students={students} setStudents={setStudents} schoolInfo={schoolInfo} searchQuery={searchQuery} classes={classes} occurrences={occurrences} setOccurrences={setOccurrences} />}
               {currentView === 'classes' && <ClassesView classes={classes} setClasses={setClasses} students={students} />}
-              {currentView === 'library' && <LibraryView books={libraryBooks} setBooks={setLibraryBooks} />}
+              {currentView === 'agenda' && <AgendaView canEdit={currentUser.role === 'admin'} />}
               {currentView === 'financial' && <FinanceView currentUser={currentUser} records={financialRecords} setRecords={setFinancialRecords} students={students} teachers={teachers} classes={classes} />}
               {currentView === 'carne' && <CarneView students={students} financialRecords={financialRecords} schoolInfo={schoolInfo} />}
-              {currentView === 'ead' && (
-                <EADPortal 
-                  studentRecords={financialRecords.filter(r => r.studentId === currentUser.studentId)} 
-                />
-              )}
               {currentView === 'inventory' && <InventoryView items={inventory} setItems={setInventory} />}
               {currentView === 'photos' && <PhotosView albums={albums} setAlbums={setAlbums} />}
               {currentView === 'directive' && <DirectiveView members={directiveMembers} setMembers={setDirectiveMembers} />}
