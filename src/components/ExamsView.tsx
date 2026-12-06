@@ -46,6 +46,7 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
   const [copySuccess, setCopySuccess] = useState(false);
   const [importMode, setImportMode] = useState(false);
   const [importJson, setImportJson] = useState('');
+  const [promptPurpose, setPromptPurpose] = useState<'exam' | 'bank'>('exam');
 
   // Manual Exam Generation State
   const [selectedQuestions, setSelectedQuestions] = useState<string[]>([]);
@@ -123,7 +124,15 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
 
   const handleImportJson = async () => {
     try {
-      const data = JSON.parse(importJson);
+      // Tolerante: remove cercas de código (```json) e extrai o primeiro array/objeto JSON
+      const cleaned = importJson.replace(/```(?:json)?/gi, '').trim();
+      const start = cleaned.search(/[\[{]/);
+      const end = Math.max(cleaned.lastIndexOf(']'), cleaned.lastIndexOf('}'));
+      if (start === -1 || end <= start) {
+        alert('O texto colado não é JSON. Para importar, use o botão "GERAR PARA BANCO" e cole a resposta da IA (um array JSON de questões). A opção "GERAR PROVA COMPLETA" gera uma prova pronta para impressão, que não é importada.');
+        return;
+      }
+      const data = JSON.parse(cleaned.slice(start, end + 1));
       const questionsToImport = Array.isArray(data) ? data : [data];
       
       const formatted = questionsToImport.map(q => ({
@@ -150,6 +159,7 @@ export default function ExamsView({ currentUser }: ExamsViewProps) {
   };
 
   const generateAIPrompt = (purpose: 'exam' | 'bank') => {
+    setPromptPurpose(purpose);
     const ageMap: Record<string, string> = {
       'G1': '4-5', 'G2': '5-6', 'G3': '6', 
       '1º Ano': '6-7', '2º Ano': '7-8', '3º Ano': '8-9', 
@@ -510,7 +520,7 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
                 {importMode ? 'Importar Questões (JSON)' : 'Prompt para IA Externa'}
               </h3>
               <div className="flex gap-2">
-                {generatedPrompt && !importMode && (
+                {generatedPrompt && !importMode && promptPurpose === 'bank' && (
                   <button 
                     onClick={() => { setImportMode(true); setImportJson(''); }}
                     className="px-4 py-2 bg-[#D9A58E] text-[#2A2E3A] rounded-sm font-semibold text-xs hover:bg-white transition-all flex items-center gap-2"
@@ -570,7 +580,7 @@ Entregue em formato pronto para impressão, com numeração das questões e pont
             
             <div className="mt-6 p-4 bg-[#B5532F]/10 rounded-sm border border-[#B5532F]/20">
               <p className="text-[10px] font-semibold text-[#D9A58E] uppercase mb-1">Dica de Especialista</p>
-              <p className="text-xs text-white/70">Copie o código acima e cole no Claude, ChatGPT ou Gemini para receber sua prova pronta em segundos.</p>
+              <p className="text-xs text-white/70">{promptPurpose === 'exam' ? 'Copie o prompt, cole no Claude, ChatGPT ou Gemini e imprima a prova recebida. Esta opção não usa importação.' : 'Copie o prompt, cole na IA e depois use "Importar resposta" para colar o JSON gerado e alimentar o banco de questões.'}</p>
             </div>
           </div>
         </div>
