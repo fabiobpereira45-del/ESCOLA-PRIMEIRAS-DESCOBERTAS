@@ -23,7 +23,9 @@ export default function LoginView({ onLogin }: LoginViewProps) {
       if (role === 'admin') {
         // Admin Mock - In a real app use Supabase Auth
         if (identifier === 'admin' && password === 'admin123') {
-          onLogin({ id: 'admin', name: 'Diretor Carlos', role: 'admin' });
+          // Usa o nome da direção cadastrado em Configurações (school_info.director)
+          const { data: info } = await supabase.from('school_info').select('director').limit(1).maybeSingle();
+          onLogin({ id: 'admin', name: info?.director?.trim() || 'Direção', role: 'admin' });
         } else {
           setError('Credenciais de administrador inválidas.');
         }

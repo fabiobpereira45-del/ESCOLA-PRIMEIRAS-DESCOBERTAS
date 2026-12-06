@@ -41,7 +41,7 @@ export default function App() {
     cnpj: '00.000.000/0001-00',
     phone: '(11) 98765-4321',
     email: 'contato@escolapreimeiras.com.br',
-    director: 'Prof. Carlos Alberto',
+    director: 'Direção',
     logoUrl: '/logo.png',
     primaryColor: '#4FC3F7',
     passingGrade: 7.0,
