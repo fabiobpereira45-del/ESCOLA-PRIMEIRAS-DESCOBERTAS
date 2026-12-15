@@ -58,7 +58,7 @@ export default function StudentsView({ students, setStudents, schoolInfo, search
 
   const handleRegister = async (e: any) => {
     e.preventDefault();
-    const regNumber = newStudent.registrationNumber || `EPD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    let regNumber = newStudent.registrationNumber || await nextRegistrationNumber();
 
     const studentData = { 
       name: newStudent.name,
@@ -96,7 +96,12 @@ export default function StudentsView({ students, setStudents, schoolInfo, search
         alert('Erro ao atualizar: ' + error.message);
       }
     } else {
-      const { data, error } = await supabase.from('students').insert(studentData).select();
+      let { data, error } = await supabase.from('students').insert(studentData).select();
+      if (error && (error as any).code === '23505' && !newStudent.registrationNumber) {
+        // Número já usado (matrícula simultânea): gera o próximo e tenta de novo
+        studentData.registration_number = await nextRegistrationNumber();
+        ({ data, error } = await supabase.from('students').insert(studentData).select());
+      }
       if (!error && data) {
         setStudents([...students, data[0] as any]);
       } else {
@@ -178,103 +183,113 @@ export default function StudentsView({ students, setStudents, schoolInfo, search
     setDeletingId(null);
   };
 
-  const generatePDF = async (student: Student) => {
-    const doc = new jsPDF();
-    const today = new Date().toLocaleDateString('pt-BR');
-    
-    doc.setFillColor(schoolInfo.primaryColor);
-    doc.rect(0, 0, 210, 45, 'F');
-    
-    let textX = 105;
-    let textAlign: "center" | "left" = "center";
+  // Próximo nº de matrícula: ANO + sequência de 4 dígitos (ex.: 20260001), consultando o banco
+  const nextRegistrationNumber = async (): Promise<string> => {
+    const year = new Date().getFullYear();
+    const { data } = await supabase.from('students').select('registration_number').like('registration_number', `${year}%`);
+    const max = (data || [])
+      .map((r: any) => String(r.registration_number || ''))
+      .filter(n => new RegExp(`^${year}\\d{4}$`).test(n))
+      .map(n => parseInt(n.slice(4), 10))
+      .reduce((m, n) => Math.max(m, n), 0);
+    return `${year}${String(max + 1).padStart(4, '0')}`;
+  };
 
+  // Comprovante em meia página A4 (210 x 148,5 mm)
+  const generatePDF = async (student: Student) => {
+    let regNumber = (student as any).registration_number || (student as any).registrationNumber || '';
+    if (!regNumber) {
+      // Aluno antigo sem número: gera e salva agora
+      regNumber = await nextRegistrationNumber();
+      const { error } = await supabase.from('students').update({ registration_number: regNumber }).eq('id', student.id);
+      if (!error) setStudents(students.map(x => x.id === student.id ? { ...x, registration_number: regNumber } as any : x));
+    }
+
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [148.5, 210] });
+    const today = new Date().toLocaleDateString('pt-BR');
+    const INK: [number, number, number] = [20, 25, 43];
+    const GRAY: [number, number, number] = [110, 114, 125];
+    const ACCENT: [number, number, number] = [31, 58, 158];
+
+    // Faixa superior com a cor da escola
+    doc.setFillColor(schoolInfo.primaryColor || '#2B4BC4');
+    doc.rect(0, 0, 210, 3, 'F');
+
+    let textX = 12;
     if (schoolInfo.logoUrl) {
       try {
         const logoImg = new Image();
-        logoImg.crossOrigin = "anonymous";
+        logoImg.crossOrigin = 'anonymous';
         logoImg.src = schoolInfo.logoUrl;
-        await new Promise((resolve) => {
-          logoImg.onload = resolve;
-          logoImg.onerror = resolve;
-        });
+        await new Promise((resolve) => { logoImg.onload = resolve; logoImg.onerror = resolve; });
         if (logoImg.complete && logoImg.naturalWidth !== 0) {
-          const imgProps = (doc as any).getImageProperties(logoImg);
-          const ratio = imgProps.width / imgProps.height;
-          const h = 35;
+          const ratio = logoImg.naturalWidth / logoImg.naturalHeight;
+          const h = 20;
           const w = h * ratio;
-          doc.addImage(logoImg, 'PNG', 15, 5, w, h);
-          textX = 20 + w + 10;
-          textAlign = "left";
+          doc.addImage(logoImg, 'PNG', 12, 8, w, h);
+          textX = 12 + w + 8;
         }
       } catch (e) {
-        console.warn("Could not load logo for PDF", e);
+        console.warn('Could not load logo for PDF', e);
       }
     }
-    
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`${schoolInfo.address}`, textX, 18, { align: textAlign });
-    
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Tel: ${schoolInfo.phone} | CNPJ: ${schoolInfo.cnpj}`, textX, 26, { align: textAlign });
-    doc.text(`Email: ${schoolInfo.email}`, textX, 34, { align: textAlign });
 
-    doc.setTextColor(1, 87, 155); 
-    doc.setFontSize(26);
-    doc.setFont('helvetica', 'bold');
-    doc.text('COMPROVANTE DE MATRÍCULA', 105, 60, { align: 'center' });
-    
-    doc.setDrawColor(79, 195, 247);
-    doc.setLineWidth(1);
-    doc.line(40, 65, 170, 65);
+    const info = [
+      schoolInfo.address,
+      [schoolInfo.phone && `Tel: ${schoolInfo.phone}`, schoolInfo.cnpj && `CNPJ: ${schoolInfo.cnpj}`].filter(Boolean).join('  |  '),
+      schoolInfo.email
+    ].filter(Boolean) as string[];
+    doc.setTextColor(...INK);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+    doc.text(info[0] || '', textX, 14);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRAY);
+    info.slice(1).forEach((l, i) => doc.text(l, textX, 19.5 + i * 5));
 
-    doc.setTextColor(60, 60, 60);
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'normal');
-    
-    const startY = 85;
-    const spacing = 12;
+    doc.setDrawColor(...INK); doc.setLineWidth(0.4);
+    doc.line(12, 32, 198, 32);
 
-    doc.setFont('helvetica', 'bold');
-    doc.text('DADOS DO ALUNO', 20, startY - 10);
-    doc.setLineWidth(0.5);
-    doc.line(20, startY - 7, 190, startY - 7);
+    // Título e número de matrícula
+    doc.setTextColor(...INK); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
+    doc.text('COMPROVANTE DE MATRÍCULA', 12, 43);
+    doc.setFontSize(7); doc.setTextColor(...GRAY);
+    doc.text('Nº DE MATRÍCULA', 198, 38, { align: 'right' });
+    doc.setFontSize(15); doc.setTextColor(...ACCENT);
+    doc.text(String(regNumber), 198, 44, { align: 'right' });
 
-    doc.setFont('helvetica', 'bold'); doc.text('Nome Completo:', 20, startY);
-    doc.setFont('helvetica', 'normal'); doc.text(student.name, 60, startY);
+    // Dados (rótulo pequeno + valor)
+    const field = (label: string, value: string, x: number, y: number, maxW = 90) => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...GRAY);
+      doc.text(label.toUpperCase(), x, y);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(...INK);
+      doc.text(doc.splitTextToSize(value || '---', maxW)[0], x, y + 5.5);
+    };
+    doc.setDrawColor(200, 200, 205); doc.setLineWidth(0.2);
+    doc.line(12, 50, 198, 50);
+    field('Aluno', student.name, 12, 57, 180);
+    field('Série / Turma', `${student.grade} • ${student.turma}`, 12, 72, 85);
+    field('Turno', (student as any).shift || '---', 110, 72, 85);
+    field('Responsável', student.parent_name || (student as any).parentName || '', 12, 87, 90);
+    field('Contato', student.parent_contact || (student as any).parentContact || '', 110, 87, 85);
+    doc.line(12, 98, 198, 98);
 
-    doc.setFont('helvetica', 'bold'); doc.text('Nº Matrícula:', 20, startY + spacing);
-    doc.setFont('helvetica', 'bold'); doc.setTextColor(216, 67, 21);
-    doc.text((student as any).registration_number || (student as any).registrationNumber || 'GERANDO...', 60, startY + spacing);
-    doc.setTextColor(60, 60, 60);
+    // Declaração
+    const tpl = (schoolInfo.contractTemplate || '').trim();
+    const text = tpl.length > 5 ? tpl : 'Declaro para os devidos fins que o aluno acima identificado encontra-se regularmente matriculado nesta instituição de ensino no período letivo atual.';
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(8.5); doc.setTextColor(...INK);
+    doc.text(doc.splitTextToSize(text, 186).slice(0, 4), 12, 105);
 
-    doc.setFont('helvetica', 'bold'); doc.text('Série / Turma:', 20, startY + spacing * 2);
-    doc.setFont('helvetica', 'normal'); doc.text(`${student.grade} • ${student.turma}`, 60, startY + spacing * 2);
+    // Assinatura e emissão
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRAY);
+    doc.text(`Emitido em ${today}`, 12, 132);
+    doc.setDrawColor(...INK); doc.setLineWidth(0.3);
+    doc.line(128, 128, 198, 128);
+    doc.setTextColor(...INK); doc.setFontSize(8.5);
+    doc.text(schoolInfo.director || 'Direção', 163, 132.5, { align: 'center' });
+    doc.setTextColor(...GRAY); doc.setFontSize(7);
+    doc.text('Direção Geral', 163, 136.5, { align: 'center' });
 
-    doc.setFont('helvetica', 'bold'); doc.text('Responsável:', 20, startY + spacing * 3);
-    doc.setFont('helvetica', 'normal'); doc.text(student.parent_name || (student as any).parentName || '---', 60, startY + spacing * 3);
-
-    doc.setFont('helvetica', 'bold'); doc.text('Contato:', 20, startY + spacing * 4);
-    doc.setFont('helvetica', 'normal'); doc.text(student.parent_contact || (student as any).parentContact || '---', 60, startY + spacing * 4);
-
-    const text = schoolInfo.contractTemplate || 'Declaro para os devidos fins que o aluno acima identificado encontra-se regularmente matriculado nesta instituição de ensino no período letivo atual.';
-    const splitText = doc.splitTextToSize(text, 170);
-    doc.setFont('helvetica', 'italic');
-    doc.text(splitText, 20, startY + spacing * 6);
-    doc.setFont('helvetica', 'normal');
-
-    doc.text(`Emitido em: ${today}`, 20, 200);
-
-    doc.line(60, 240, 150, 240);
-    doc.setFontSize(10);
-    doc.text(schoolInfo.director, 105, 245, { align: 'center' });
-    doc.text('Diretoria Geral', 105, 250, { align: 'center' });
-
-    doc.setFontSize(8);
-    doc.setTextColor(150, 150, 150);
-    doc.text('Documento gerado eletronicamente pelo Sistema EPD.', 105, 285, { align: 'center' });
+    doc.setFontSize(6.5);
+    doc.text('Documento gerado eletronicamente pelo Sistema EPD.', 105, 144, { align: 'center' });
 
     doc.save(`Comprovante_${student.name.replace(/\s+/g, '_')}.pdf`);
   };
