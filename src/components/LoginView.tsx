@@ -30,17 +30,23 @@ export default function LoginView({ onLogin }: LoginViewProps) {
           setError('Credenciais de administrador inválidas.');
         }
       } else if (role === 'teacher') {
-        const { data, error: fetchError } = await supabase
+        // Nome (sem curingas) + senha = 6 primeiros dígitos do CPF
+        const nameQuery = identifier.trim().replace(/[\\%_]/g, m => '\\' + m);
+        const code = password.replace(/\D/g, '');
+        const { data: rows, error: fetchError } = await supabase
           .from('teachers')
-          .select('*')
-          .ilike('name', identifier)
-          .single();
+          .select('id,name,access_code')
+          .ilike('name', nameQuery);
 
-        if (fetchError || !data) {
+        const candidates = (rows || []);
+        if (fetchError || candidates.length === 0) {
           setError('Professor não encontrado.');
+        } else if (!candidates.some(t => t.access_code)) {
+          setError('Senha ainda não cadastrada. Procure a direção da escola.');
         } else {
-          // In a real app, verify password
-          onLogin({ id: data.id, name: data.name, role: 'teacher', teacherId: data.id });
+          const match = candidates.find(t => t.access_code && t.access_code === code);
+          if (!match) setError('Senha incorreta. Use os 6 primeiros dígitos do seu CPF.');
+          else onLogin({ id: match.id, name: match.name, role: 'teacher', teacherId: match.id });
         }
       } else if (role === 'student') {
         const { data, error: fetchError } = await supabase
@@ -119,10 +125,10 @@ export default function LoginView({ onLogin }: LoginViewProps) {
               className={field} required />
           </div>
 
-          {role === 'admin' && (
+          {(role === 'admin' || role === 'teacher') && (
             <div>
-              <label htmlFor="pwd" className="label-mono">Senha</label>
-              <input id="pwd" type="password" value={password} onChange={e => setPassword(e.target.value)}
+              <label htmlFor="pwd" className="label-mono">{role === 'teacher' ? 'Senha (6 primeiros dígitos do CPF)' : 'Senha'}</label>
+              <input id="pwd" type="password" inputMode={role === 'teacher' ? 'numeric' : undefined} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}
                 placeholder="••••••••" className={field} required />
             </div>
           )}

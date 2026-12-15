@@ -254,3 +254,6 @@ CREATE TABLE IF NOT EXISTS public.agenda_events (
     description TEXT
 );
 ALTER TABLE public.agenda_events DISABLE ROW LEVEL SECURITY;
+
+-- Senha de acesso do professor: 6 primeiros dígitos do CPF (o CPF completo NÃO é armazenado)
+ALTER TABLE public.teachers ADD COLUMN IF NOT EXISTS access_code TEXT;

@@ -59,7 +59,7 @@ export default function App() {
       const { data: studentData } = await supabase.from('students').select('*');
       if (studentData) setStudents(studentData as any);
 
-      const { data: teacherData } = await supabase.from('teachers').select('*');
+      const { data: teacherData } = await supabase.from('teachers').select('id,created_at,name,subject,bio,classes,photo_url');
       if (teacherData) {
         setTeachers(teacherData.map(t => ({
           ...t,

@@ -64,12 +64,20 @@ export default function TeachersView({ teachers, setTeachers, subjects }: { teac
       bio: data.bio || '',
       classes: (data.classes || '').split(',').map((c: string) => c.trim()).filter(Boolean),
       photo_url: photoUrl || data.photoUrl || ''
-    };
+    } as any;
+
+    // Senha de acesso = 6 primeiros dígitos do CPF (o CPF completo não é guardado)
+    const cpfDigits = String(data.cpf || '').replace(/\D/g, '');
+    if (cpfDigits) {
+      if (cpfDigits.length < 6) { alert('Informe ao menos os 6 primeiros dígitos do CPF.'); return; }
+      teacherData.access_code = cpfDigits.slice(0, 6);
+    }
     
     if (editingTeacher) {
       const { error } = await supabase.from('teachers').update(teacherData).eq('id', editingTeacher.id);
       if (!error) {
-        setTeachers(teachers.map(t => t.id === editingTeacher.id ? { ...t, ...teacherData, photoUrl: teacherData.photo_url } : t));
+        const { access_code: _omit, ...publicData } = teacherData;
+        setTeachers(teachers.map(t => t.id === editingTeacher.id ? { ...t, ...publicData, photoUrl: teacherData.photo_url } : t));
       } else {
         alert('Erro ao atualizar: ' + error.message);
       }
@@ -103,6 +111,7 @@ export default function TeachersView({ teachers, setTeachers, subjects }: { teac
             { key: 'name', label: 'Nome do Mestre', placeholder: 'Ex: Prof. João' },
             { key: 'subject', label: 'Matéria', type: 'select', options: (subjects || []).map(s => ({ value: s.name, label: s.name })) },
             { key: 'classes', label: 'Turmas (separadas por vírgula)', placeholder: 'Ex: 1º Ano A, 2º Ano B' },
+            { key: 'cpf', label: 'CPF (a senha de acesso serão os 6 primeiros dígitos)', placeholder: editingTeacher ? 'Deixe em branco para manter a senha atual' : 'Ex: 123.456.789-00' },
             { key: 'bio', label: 'Biografia / Mini Currículo', placeholder: 'Conte um pouco sobre sua trajetória...' }
           ]}
           initialData={editingTeacher ? { ...editingTeacher, classes: (editingTeacher.classes || []).join(', ') } : {}}
