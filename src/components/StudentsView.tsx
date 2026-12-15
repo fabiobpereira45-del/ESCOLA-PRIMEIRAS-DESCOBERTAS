@@ -4,6 +4,7 @@ import { PlusCircle, Trash2, Printer, X } from 'lucide-react';
 import { Student } from '../types';
 import { supabase } from '../lib/supabase';
 import { jsPDF } from 'jspdf';
+import PortfolioModal from './PortfolioModal';
 import ConfirmationModal from './ConfirmationModal';
 import MagicFormModal from './MagicFormModal';
 
@@ -55,6 +56,7 @@ export default function StudentsView({ students, setStudents, schoolInfo, search
     shift: ''
   };
   const [newStudent, setNewStudent] = useState(defaultStudentState);
+  const [portfolioStudent, setPortfolioStudent] = useState<Student | null>(null);
 
   const handleRegister = async (e: any) => {
     e.preventDefault();
@@ -619,9 +621,10 @@ export default function StudentsView({ students, setStudents, schoolInfo, search
               <div className="border-l border-rule pl-4"><dt className="label-mono">Média</dt><dd className="font-display text-2xl mt-1">8.5</dd></div>
             </dl>
 
-            <div className="flex items-center gap-2 mt-auto text-sm">
-              <button onClick={() => setViewingStudent(s)} className="flex-1 py-2.5 bg-ink text-paper font-medium hover:bg-accent transition-colors">Ver ficha</button>
-              <button onClick={() => generatePDF(s)} className="flex-1 py-2.5 border border-ink font-medium hover:bg-paper-2 transition-colors">Comprovante</button>
+            <div className="flex items-center gap-1.5 mt-auto text-xs">
+              <button onClick={() => setViewingStudent(s)} className="flex-1 h-8 bg-ink text-paper font-medium hover:bg-accent transition-colors">Ficha</button>
+              <button onClick={() => generatePDF(s)} className="flex-1 h-8 border border-ink font-medium hover:bg-paper-2 transition-colors">Comprovante</button>
+              <button onClick={() => setPortfolioStudent(s)} className="flex-1 h-8 border border-ink font-medium hover:bg-paper-2 transition-colors">Portfólio</button>
             </div>
             <div className="flex justify-between mt-3 label-mono">
               <button onClick={(e) => { e.stopPropagation(); handleEdit(s); }} className="hover:text-accent underline underline-offset-4">Editar</button>
@@ -630,6 +633,8 @@ export default function StudentsView({ students, setStudents, schoolInfo, search
           </article>
         ))}
       </div>
+
+      {portfolioStudent && <PortfolioModal student={portfolioStudent as any} onClose={() => setPortfolioStudent(null)} />}
 
       <AnimatePresence>
         {viewingStudent && (

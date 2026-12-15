@@ -257,3 +257,19 @@ ALTER TABLE public.agenda_events DISABLE ROW LEVEL SECURITY;
 
 -- Senha de acesso do professor: 6 primeiros dígitos do CPF (o CPF completo NÃO é armazenado)
 ALTER TABLE public.teachers ADD COLUMN IF NOT EXISTS access_code TEXT;
+
+-- Portfólio do aluno (fotos e PDFs organizados por data e evento)
+CREATE TABLE IF NOT EXISTS public.student_portfolio (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    created_at TIMESTAMPTZ DEFAULT now(),
+    student_id UUID NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
+    title TEXT,
+    event TEXT,
+    event_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    description TEXT,
+    file_url TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    file_name TEXT,
+    file_type TEXT
+);
+ALTER TABLE public.student_portfolio DISABLE ROW LEVEL SECURITY;
