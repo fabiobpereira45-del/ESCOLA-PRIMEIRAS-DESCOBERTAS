@@ -273,3 +273,13 @@ CREATE TABLE IF NOT EXISTS public.student_portfolio (
     file_type TEXT
 );
 ALTER TABLE public.student_portfolio DISABLE ROW LEVEL SECURITY;
+
+-- Agenda anual por turma
+ALTER TABLE public.agenda_events ADD COLUMN IF NOT EXISTS turmas TEXT[] DEFAULT '{}';
+ALTER TABLE public.agenda_events ADD COLUMN IF NOT EXISTS plan JSONB DEFAULT '{}'::jsonb;
+CREATE TABLE IF NOT EXISTS public.agenda_years (
+    year INT PRIMARY KEY,
+    closed BOOLEAN DEFAULT false,
+    closed_at TIMESTAMPTZ
+);
+ALTER TABLE public.agenda_years DISABLE ROW LEVEL SECURITY;

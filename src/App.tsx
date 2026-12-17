@@ -239,7 +239,7 @@ export default function App() {
 
               {currentView === 'students' && <StudentsView students={students} setStudents={setStudents} schoolInfo={schoolInfo} searchQuery={searchQuery} classes={classes} occurrences={occurrences} setOccurrences={setOccurrences} />}
               {currentView === 'classes' && <ClassesView classes={classes} setClasses={setClasses} students={students} />}
-              {currentView === 'agenda' && <AgendaView canEdit={currentUser.role === 'admin'} />}
+              {currentView === 'agenda' && <AgendaView canEdit={currentUser.role === 'admin'} turmas={classes.map(c => c.name).sort((a, b) => Number(/^g/i.test(b)) - Number(/^g/i.test(a)) || a.localeCompare(b, 'pt-BR', { numeric: true }))} studentTurma={currentUser.role === 'student' ? classes.find(c => c.name === students.find(s => s.id === currentUser.studentId)?.grade || c.name === students.find(s => s.id === currentUser.studentId)?.turma)?.name : undefined} />}
               {currentView === 'financial' && <FinanceView currentUser={currentUser} records={financialRecords} setRecords={setFinancialRecords} students={students} teachers={teachers} classes={classes} />}
               {currentView === 'carne' && <CarneView students={students} financialRecords={financialRecords} schoolInfo={schoolInfo} />}
               {currentView === 'inventory' && <InventoryView items={inventory} setItems={setInventory} />}
